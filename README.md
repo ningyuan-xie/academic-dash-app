@@ -25,7 +25,7 @@
 - [3. Demo](#3-demo)
 - [4. Installation](#4-installation)
   - [4.1 Option 1: Install Packages from requirements.txt](#41-option-1-install-packages-from-requirementstxt)
-  - [4.2 Option 2: Use Conda Environment from environment.yml](#42-option-2-use-conda-environment-from-environmentyml)
+  - [4.2 Option 2: Use Conda](#42-option-2-use-conda)
   - [4.3 Configure databases](#43-configure-databases)
   - [4.4 Run locally](#44-run-locally)
     - [Set up SSH keys on macOS](#set-up-ssh-keys-on-macos)
@@ -104,10 +104,11 @@ source venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-### 4.2 Option 2: Use Conda Environment from environment.yml
+### 4.2 Option 2: Use Conda
 ```bash
-conda env create -f environment.yml
+conda create -n cs411 python=3.11 pip
 conda activate cs411
+python -m pip install -r requirements.txt
 ```
 
 ### 4.3 Configure databases
@@ -168,14 +169,29 @@ ssh -o BatchMode=yes -o ControlPath=none -T ssh.pythonanywhere.com whoami
 
 #### Start and stop GradXplorer
 
-From the repository root, activate the environment you created in section 4.1 or 4.2. For Conda, replace the first line with `conda activate cs411`.
+**Start with Conda** from any Terminal window. These commands assume the repository is in `~/git/academic-dash-app`. Adjust the path if you cloned it elsewhere. If you use the virtual environment from section 4.1, replace `conda activate cs411` with `source venv/bin/activate`.
 
 ```bash
-source venv/bin/activate
+cd ~/git/academic-dash-app
+conda activate cs411
 bash scripts/run_pythonanywhere.sh
 ```
 
-Open [GradXplorer on localhost](http://127.0.0.1:8050/) and leave Terminal open. Press **Ctrl+C** in that Terminal to stop Dash and close the tunnel.
+Open [GradXplorer on localhost](http://127.0.0.1:8050/) and leave the launch window open.
+
+**Stop from the launch window** by pressing **Ctrl+C**. Alternatively, **stop from any other Terminal window** with this command, even if Conda is inactive:
+
+```bash
+bash ~/git/academic-dash-app/scripts/stop_pythonanywhere.sh
+```
+
+Both methods stop the local dashboard and close its SSH tunnel. The stop script checks the session recorded by this checkout’s launcher. It leaves unrelated processes and the deployed website running. If you see `Address already in use`, run the stop command before restarting. For a session started before this script was added, use Ctrl+C in its original window.
+
+After shutdown, you can leave the Conda environment in the original window:
+
+```bash
+conda deactivate
+```
 
 SSH forwards `127.0.0.1:3307` on your Mac to MySQL port `3306` at PythonAnywhere. Dash listens on `127.0.0.1:8050`. Both local ports must be free before launch. MongoDB and Neo4j connect directly using the settings in section 4.3.
 

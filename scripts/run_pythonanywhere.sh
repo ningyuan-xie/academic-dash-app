@@ -9,9 +9,11 @@ workdir=$(mktemp -d /tmp/gradxplorer.XXXXXXXX)
 socket="$workdir/ssh"
 cleanup() {
     ssh -S "$socket" -O exit "$target" 2>/dev/null || true
+    rm -f "$workdir/app.pid" "$workdir/session"
     rmdir "$workdir" || true
 }
 trap cleanup EXIT
+printf '%s\n' "$(pwd -P)" "$target" "$$" > "$workdir/session"
 ssh -fN -M -S "$socket" -o ExitOnForwardFailure=yes \
     -L "127.0.0.1:3307:$user.mysql.pythonanywhere-services.com:3306" "$target"
 # Read only the MySQL password via the authenticated session. Never print or save it.
@@ -26,4 +28,11 @@ PY
 [[ -n "$DB_PASSWORD" && "$DB_PASSWORD" != *$'\n'* ]] || exit 1
 export DB_PASSWORD DB_HOST=127.0.0.1 DB_PORT=3307 DB_USER="$user" DB_NAME="$user\$academicworldmini"
 cd app
-python -c 'from app import create_app; create_app().run(host="127.0.0.1", port=8050, debug=False)'
+# Record the foreground process before Dash starts querying the databases.
+python -c '
+import os, sys
+from pathlib import Path
+Path(sys.argv[1]).write_text(str(os.getpid()) + "\n")
+from app import create_app
+create_app().run(host="127.0.0.1", port=8050, debug=False)
+' "$workdir/app.pid"
