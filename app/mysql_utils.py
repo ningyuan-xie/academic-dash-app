@@ -6,11 +6,9 @@ from mysql.connector import Error
 import os
 from dotenv import load_dotenv
 import time
-import threading
-import requests
 
 # Load environment variables from .env file
-load_dotenv(override=True)
+load_dotenv()
 
 def _safe_int(value: Any, default: int = 0) -> int:
     """Safely convert a database value to int."""
@@ -640,65 +638,3 @@ def get_university_information(university_name: str) -> List[Tuple[str, int, str
         return []
     finally:
         close_db_connection(cursor, cnx)
-
-
-def ping_aiven_service() -> None:
-    """Ping Aiven control-plane API to keep the service active."""
-    token = os.getenv("AIVEN_API_TOKEN")
-    project = os.getenv("AIVEN_PROJECT")
-    service = os.getenv("AIVEN_MYSQL_SERVICE")
-
-    if not all([token, project, service]):
-        print("Aiven API ping skipped: missing env vars")
-        return
-
-    url = f"https://api.aiven.io/v1/project/{project}/service/{service}"
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json",
-    }
-
-    try:
-        resp = requests.get(url, headers=headers, timeout=10)
-        if resp.status_code == 200:
-            print(f"Aiven API keep-alive ping successful at {time.ctime()}")
-        else:
-            print(
-                f"Aiven API ping returned {resp.status_code} at {time.ctime()}"
-            )
-    except Exception as e:
-        print(f"Aiven API keep-alive ping failed at {time.ctime()}: {e}")
-
-
-def start_mysql_keep_alive() -> None:
-    """Start background thread that pings MySQL and Aiven every 1 minute."""
-
-    def keep_alive_loop() -> None:
-        while True:
-            cnx, cursor = None, None
-            try:
-                # ---- MySQL ping ----
-                cnx = get_db_connection()
-                cursor = cnx.cursor()
-                cursor.execute("SELECT 1 AS ping")
-                result = cursor.fetchone()
-
-                if result and result[0] == 1:
-                    print(f"MySQL keep-alive ping successful at {time.ctime()}")
-                else:
-                    print(f"MySQL keep-alive ping unexpected result at {time.ctime()}")
-
-            except Exception as e:
-                print(f"MySQL keep-alive ping failed at {time.ctime()}: {e}")
-
-            finally:
-                close_db_connection(cursor, cnx)
-
-            # ---- Aiven API ping ----
-            ping_aiven_service()
-
-            # ---- Sleep ----
-            time.sleep(60)
-
-    threading.Thread(target=keep_alive_loop, daemon=True).start()
-    print("MySQL + Aiven keep-alive background process started")

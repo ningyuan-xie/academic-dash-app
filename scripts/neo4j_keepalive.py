@@ -1,5 +1,9 @@
 from neo4j import GraphDatabase
 import os
+import certifi
+
+# Some hosts lack the root CA used by Aura. Keep explicit CA overrides.
+os.environ.setdefault("SSL_CERT_FILE", certifi.where())
 
 _uri = os.environ["NEO4J_URI"]
 _user = os.environ["NEO4J_USERNAME"]
