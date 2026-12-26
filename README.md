@@ -28,6 +28,8 @@
   - [4.2 Option 2: Use Conda Environment from environment.yml](#42-option-2-use-conda-environment-from-environmentyml)
   - [4.3 Configure databases](#43-configure-databases)
   - [4.4 Run locally](#44-run-locally)
+    - [Set up SSH keys on macOS](#set-up-ssh-keys-on-macos)
+    - [Start and stop GradXplorer](#start-and-stop-gradxplorer)
   - [4.5 PythonAnywhere deployment](#45-pythonanywhere-deployment)
   - [4.6 Neo4j TLS and scheduled jobs](#46-neo4j-tls-and-scheduled-jobs)
 - [5. Usage](#5-usage)
@@ -97,7 +99,9 @@ GradXplorer uses the Academic World datasets from CS411 MP4 (MySQL) and MP3 (Mon
 
 ### 4.1 Option 1: Install Packages from requirements.txt
 ```bash
-pip install -r requirements.txt
+python3.11 -m venv venv
+source venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
 ### 4.2 Option 2: Use Conda Environment from environment.yml
@@ -120,13 +124,62 @@ MySQL and Neo4j are queried while building the layout. Configure both before lau
 
 ### 4.4 Run locally
 
-For the existing US PythonAnywhere deployment, set `DB_USER` to your PythonAnywhere username and leave `DB_PASSWORD` empty locally. With the Python environment active, run:
+Already configured this Mac? Skip to [Start and stop GradXplorer](#start-and-stop-gradxplorer).
+
+The [launcher](scripts/run_pythonanywhere.sh) uses a paid US PythonAnywhere account with [SSH forwarding](https://help.pythonanywhere.com/pages/AccessingMySQLFromOutsidePythonAnywhere/). Set `DB_USER` in the local `.env` to your PythonAnywhere username and leave `DB_PASSWORD` empty. The launcher reads the MySQL password from the remote `~/.my.cnf` over SSH and passes it to Dash in memory. The remote database must be named `USERNAME$academicworldmini`.
+
+#### Set up SSH keys on macOS
+
+Run these steps once per Mac. Replace `USERNAME` with the same case-sensitive username as `DB_USER`.
+
+**1. Create a dedicated key.** Choose a passphrase when prompted. If the key already exists, reuse it and skip key generation. Never overwrite an existing key.
 
 ```bash
+mkdir -p ~/.ssh
+chmod 700 ~/.ssh
+ssh-keygen -t ed25519 -a 64 -f ~/.ssh/gradxplorer_pythonanywhere -C "GradXplorer on macOS"
+```
+
+**2. Save the key passphrase in macOS Keychain and register the public key.** On first connection, compare the displayed host fingerprint with [PythonAnywhere’s published fingerprint](https://help.pythonanywhere.com/pages/SSHAccess/) before accepting. Enter your PythonAnywhere website password if prompted by `ssh-copy-id`.
+
+```bash
+/usr/bin/ssh-add --apple-use-keychain ~/.ssh/gradxplorer_pythonanywhere
+ssh-copy-id -i ~/.ssh/gradxplorer_pythonanywhere.pub USERNAME@ssh.pythonanywhere.com
+```
+
+Only the `.pub` file belongs on the server. Keep the private key in `~/.ssh` on your Mac.
+
+**3. Configure SSH.** Add this block to `~/.ssh/config`, or update the existing entry for this host. Place it before any general `Host *` settings.
+
+```sshconfig
+Host ssh.pythonanywhere.com
+    User USERNAME
+    IdentityFile ~/.ssh/gradxplorer_pythonanywhere
+    IdentitiesOnly yes
+    UseKeychain yes
+```
+
+**4. Verify password-free access.** The command should print your PythonAnywhere username without prompting for a password. If it fails, check the username, key path and public key registration.
+
+```bash
+chmod 600 ~/.ssh/config
+ssh -o BatchMode=yes -o ControlPath=none -T ssh.pythonanywhere.com whoami
+```
+
+#### Start and stop GradXplorer
+
+From the repository root, activate the environment you created in section 4.1 or 4.2. For Conda, replace the first line with `conda activate cs411`.
+
+```bash
+source venv/bin/activate
 bash scripts/run_pythonanywhere.sh
 ```
 
-The launcher uses [PythonAnywhere SSH forwarding](https://help.pythonanywhere.com/pages/AccessingMySQLFromOutsidePythonAnywhere/) on a paid account. It requires OpenSSH, an available local port 3307 and a configured remote `~/.my.cnf`. Authenticate with your SSH key or PythonAnywhere login when prompted. It reads the MySQL password over SSH into the app process environment, binds Dash to [localhost:8050](http://127.0.0.1:8050/) and closes the tunnel when you exit with Ctrl+C. This connects to **live data**.
+Open [GradXplorer on localhost](http://127.0.0.1:8050/) and leave Terminal open. Press **Ctrl+C** in that Terminal to stop Dash and close the tunnel.
+
+SSH forwards `127.0.0.1:3307` on your Mac to MySQL port `3306` at PythonAnywhere. Dash listens on `127.0.0.1:8050`. Both local ports must be free before launch. MongoDB and Neo4j connect directly using the settings in section 4.3.
+
+**The local app uses live data.** Deleting or restoring records affects the deployed dashboard too.
 
 For an independent MySQL instance, configure its five `DB_*` settings in `.env` and run `python app/app.py` on a trusted development network. This entry point enables debug mode on all interfaces.
 
