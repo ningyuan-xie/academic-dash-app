@@ -4,11 +4,15 @@ from typing import List, Tuple, Optional, Any
 from neo4j import GraphDatabase, Session
 from dotenv import load_dotenv
 import os
+import certifi
 import time
-import threading
+
 
 # Load environment variables from .env file
 load_dotenv()
+
+# Some hosts lack the root CA used by Aura. Keep explicit CA overrides.
+os.environ.setdefault("SSL_CERT_FILE", certifi.where())
 
 # Aura connection details
 uri = os.getenv("NEO4J_URI")

@@ -4,7 +4,7 @@
 ![Dash](https://img.shields.io/badge/Dash-3.0.4-119DFF?logo=plotly&logoColor=white)
 ![Plotly](https://img.shields.io/badge/Plotly-6.0.1-3F4F75?logo=plotly&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-3.0.3-000000?logo=flask&logoColor=white)
-![MySQL](https://img.shields.io/badge/MySQL-9.2.0-4479A1?logo=mysql&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-4.10.1-47A248?logo=mongodb&logoColor=white)
 ![Neo4j](https://img.shields.io/badge/Neo4j-5.28.1-008CC1?logo=neo4j&logoColor=white)
 ![Pandas](https://img.shields.io/badge/Pandas-2.2.3-150458?logo=pandas&logoColor=white)
@@ -26,7 +26,10 @@
 - [4. Installation](#4-installation)
   - [4.1 Option 1: Install Packages from requirements.txt](#41-option-1-install-packages-from-requirementstxt)
   - [4.2 Option 2: Use Conda Environment from environment.yml](#42-option-2-use-conda-environment-from-environmentyml)
-  - [4.3 Run the Application](#43-run-the-application)
+  - [4.3 Configure databases](#43-configure-databases)
+  - [4.4 Run locally](#44-run-locally)
+  - [4.5 PythonAnywhere deployment](#45-pythonanywhere-deployment)
+  - [4.6 Neo4j TLS and scheduled jobs](#46-neo4j-tls-and-scheduled-jobs)
 - [5. Usage](#5-usage)
   - [5.1 Top 10 Trending Keywords in Publications](#51-widget-1-top-10-trending-keywords-in-publications)
   - [5.2 User-selected Favorite Keywords](#52-widget-2-user-selected-favorite-keywords)
@@ -90,7 +93,7 @@ Stay ahead in the academic world with **GradXplorer**!
 ---
 
 ## 4. Installation
-Only the given datasets (MySQL from MP4, MongoDB from MP3, and Neo4j from MP3) are used for this application. For environment setup, there are two options available below. After installation, simply run the third command below to start the application.
+GradXplorer uses the Academic World datasets from CS411 MP4 (MySQL) and MP3 (MongoDB and Neo4j). The repository does not include production data or credentials. Choose one environment setup below.
 
 ### 4.1 Option 1: Install Packages from requirements.txt
 ```bash
@@ -103,16 +106,46 @@ conda env create -f environment.yml
 conda activate cs411
 ```
 
-### 4.3 Run the Application
+### 4.3 Configure databases
+
+Copy [`.env.example`](.env.example) to `.env` in the project root if you do not already have one. Keep it private (`chmod 600 .env`). Environment variables take precedence over file values.
+
+| Service | Settings | Used by |
+|---|---|---|
+| PythonAnywhere MySQL 8.4 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Trends, keyword options, faculty search, rankings and university details |
+| MongoDB Atlas | `MONGODB_URI` with access to `academicworld` | Trends and rankings |
+| Neo4j Aura | `NEO4J_URI` (`neo4j+s://…`), `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` (default `neo4j`) | University interests and collaborations |
+
+MySQL and Neo4j are queried while building the layout. Configure both before launching. Use a development copy for delete and restore tests. These controls change shared data, and restore affects all soft-deleted records of that type.
+
+### 4.4 Run locally
+
+For the existing US PythonAnywhere deployment, set `DB_USER` to your PythonAnywhere username and leave `DB_PASSWORD` empty locally. With the Python environment active, run:
+
 ```bash
-python app/app.py
+bash scripts/run_pythonanywhere.sh
 ```
 
+The launcher uses [PythonAnywhere SSH forwarding](https://help.pythonanywhere.com/pages/AccessingMySQLFromOutsidePythonAnywhere/) on a paid account. It requires OpenSSH, an available local port 3307 and a configured remote `~/.my.cnf`. Authenticate with your SSH key or PythonAnywhere login when prompted. It reads the MySQL password over SSH into the app process environment, binds Dash to [localhost:8050](http://127.0.0.1:8050/) and closes the tunnel when you exit with Ctrl+C. This connects to **live data**.
+
+For an independent MySQL instance, configure its five `DB_*` settings in `.env` and run `python app/app.py` on a trusted development network. This entry point enables debug mode on all interfaces.
+
+### 4.5 PythonAnywhere deployment
+
+The [live dashboard](https://cs411-ningyuanxie.pythonanywhere.com/) runs under WSGI with Python 3.10. In the server-side `.env`, use the database host listed on the Databases tab, port 3306, the account username and the separate MySQL password. The US host format is `USERNAME.mysql.pythonanywhere-services.com`. Use the full database name, including the literal dollar sign, for example `DB_NAME='USERNAME$academicworldmini'`. No SSH tunnel is needed on the server.
+
+Install the requirements with the web app's Python interpreter. The WSGI entry point imports `create_app` from `app/app.py` with the `app/` directory on the import path and exposes `application = create_app().server`. Reload the web app from the Web tab after code or configuration changes. No scheduled ping is required for the paid web app or MySQL. A Git push alone does not reload the site.
+
+### 4.6 Neo4j TLS and scheduled jobs
+
+An outdated system CA store can cause Aura to report `Unable to retrieve routing information` during the TLS handshake. The app and heartbeat use `certifi.where()` as the default `SSL_CERT_FILE` and respect an explicit override. Keep certificate and hostname verification enabled. To check an override, run `python -m certifi` in the same environment as the app. Avoid copying a machine-specific CA path between hosts.
+
+GitHub Actions runs the Aura heartbeat every six hours using only `NEO4J_URI`, `NEO4J_USERNAME` and `NEO4J_PASSWORD` as repository secrets. The weekly repository activity workflow updates `.keepalive`. Neither job needs MySQL credentials.
 
 ---
 
 ## 5. Usage
-**GradXplorer** provides an intuitive web-based interface for exploring academic data. After running the main entry file `app.py`, the application will launch at [http://0.0.0.0:8050/](http://0.0.0.0:8050/).
+**GradXplorer** provides an intuitive web-based interface for exploring academic data. After running the main entry file `app.py`, the application will launch at [http://127.0.0.1:8050/](http://127.0.0.1:8050/).
 
 ### 5.1 Widget 1: Top 10 Trending Keywords in Publications
 This widget provides a high-level view of research trends by displaying the top 10 trending keywords for a selected year. 
@@ -128,7 +161,7 @@ By default, the selection includes five pre-selected AI-related themes, and user
 
 This control widget will also change the input keywords selection for **Widget 3** and **Widget 4** below.
 
-Database **MySQL** is used to store and retrieve this data.
+MySQL supplies the available keywords. Favorites live in browser memory and reset on refresh.
 
 ### 5.3 Widget 3: Faculty Members Relevant to Selected Keywords
 Using the configured keyword selection dynamically generated by **Widget 2**, this widget lists all relevant faculty members and their affiliated universities.
