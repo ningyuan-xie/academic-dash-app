@@ -1,11 +1,34 @@
 """Exercise the release switch without SSH, production files or external traffic."""
 from io import StringIO
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from deploy import server
+
+
+class DependencyTests(unittest.TestCase):
+    @patch("deploy.server.subprocess.run")
+    def test_pip_targets_candidate_environment(self, run):
+        directory = Path("/test/release")
+        python = server.install_dependencies(directory)
+        create, install = run.call_args_list
+        self.assertEqual(create.args[0][-1], directory / ".venv")
+        self.assertEqual(python, directory / ".venv/bin/python")
+        self.assertEqual(install.args[0][:3], [python, "-m", "pip"])
+        self.assertEqual(install.args[0][-2:], ["-r", "requirements.txt"])
+        self.assertNotIn("--dry-run", install.args[0])
+        self.assertTrue(install.kwargs["check"])
+        self.assertEqual(install.kwargs["cwd"], directory)
+        self.assertEqual(install.kwargs["env"]["PIP_REQUIRE_VIRTUALENV"], "1")
+
+    @patch("deploy.server.subprocess.run")
+    def test_install_failure_propagates(self, run):
+        run.side_effect = [None, subprocess.CalledProcessError(1, "pip")]
+        with self.assertRaises(subprocess.CalledProcessError):
+            server.install_dependencies(Path("/test/release"))
 
 
 class ReleaseTests(unittest.TestCase):

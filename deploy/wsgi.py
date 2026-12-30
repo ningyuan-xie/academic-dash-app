@@ -1,8 +1,14 @@
 """Stable PythonAnywhere entry point. Resolve one release for the worker's lifetime."""
 from pathlib import Path
+import site
 import sys
 
 release = (Path.home() / ".gx-deploy/current").resolve(strict=True)
+# WSGI embeds Python. Give this release's packages precedence over shared ones.
+packages = release / ".venv/lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
+if packages.is_dir():
+    sys.path.insert(0, str(packages))
+    site.addsitedir(str(packages))
 sys.path[:0] = [str(release), str(release / "app")]
 from dotenv import load_dotenv
 load_dotenv(release / ".env")

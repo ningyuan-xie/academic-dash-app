@@ -26,6 +26,23 @@ def activate(directory):
     WSGI.touch(exist_ok=True)
 
 
+def install_dependencies(directory):
+    """Install the delta from PythonAnywhere's base packages into this release only."""
+    env = directory / ".venv"
+    python = env / "bin/python"
+    # The base interpreter provides pip. Avoid copying large, already satisfied wheels.
+    subprocess.run([sys.executable, "-m", "venv", "--system-site-packages",
+                    "--without-pip", env], check=True, timeout=60, stdout=sys.stderr)
+    # stdout is reserved for the READY/confirm protocol with the Actions runner.
+    print("Installing release requirements", file=sys.stderr)
+    subprocess.run([python, "-m", "pip", "--disable-pip-version-check", "install",
+                    "--no-input", "--no-cache-dir", "--no-compile", "--progress-bar", "off",
+                    "-r", "requirements.txt"], cwd=directory, check=True, timeout=360,
+                   stdout=sys.stderr, env=dict(os.environ, PIP_REQUIRE_VIRTUALENV="1",
+                                               PIP_USER="0"))
+    return python
+
+
 def stage(sha, directory):
     # Only the current public main branch can be deployed, never an uploaded script.
     subprocess.run(["git", "clone", "--quiet", "--depth=1", "--single-branch",
@@ -36,11 +53,8 @@ def stage(sha, directory):
     shutil.rmtree(directory / ".git")
     (directory / ".env").symlink_to(PROJECT / ".env")
     (directory / ".revision").write_text(sha)
-    # Use the same Python installation as WSGI. Never change shared packages in place.
-    subprocess.run([sys.executable, "-m", "pip", "install",
-                    "--dry-run", "--no-index", "--no-deps", "-q", "-r", "requirements.txt"],
-                   cwd=directory, check=True, timeout=45)
-    subprocess.run([sys.executable, "-c",
+    python = install_dependencies(directory)
+    subprocess.run([python, "-c",
                     "from app import create_app; "
                     "r = create_app().server.test_client().get('/_dash-layout'); "
                     "assert r.status_code == 200 and r.is_json"],
@@ -80,6 +94,7 @@ def main():
         finally:
             if not confirmed:
                 activate(previous)
+                shutil.rmtree(directory)
                 print("Restored previous release", file=sys.stderr)
         for old in RELEASES.iterdir():
             if old not in (previous, directory) and old.is_dir() and not old.is_symlink():
