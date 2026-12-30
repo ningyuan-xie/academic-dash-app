@@ -3,9 +3,6 @@
 from typing import Any, List, Optional, Dict
 from dash import html, dcc
 import plotly.express as px
-from mysql_utils import *
-from mongodb_utils import *
-from neo4j_utils import *
 
 
 class GraphWidget(html.Div):
@@ -222,8 +219,8 @@ class ControlWidget(html.Div):
                 html.Div([
                     dcc.Dropdown(
                         id=dropdown_id,
-                        options=[{"label": kw, "value": kw} for kw in get_all_keywords()],
-                        placeholder="Select a keyword...",
+                        options=[],
+                        placeholder="Type to search keywords…",
                         style={"width": "100%"}
                     )
                 ], style={"flex": "1", "marginRight": "10px"}),
@@ -414,7 +411,7 @@ class CountDisplayWidget(html.Div):
         super().__init__(
             children=[
                 html.H4(title, style={'textAlign': 'center', 'marginBottom': '10px', 'fontSize': '20px'}),
-                html.Div(id=count_id, children="Loading...",
+                html.Div(id=count_id, children="—",
                          style={'fontSize': '20px', 'fontWeight': 'bold', 'textAlign': 'center'}),
                 dcc.Interval(id=interval_id if interval_id else f"{count_id}-interval",
                              interval=10 * 1000, n_intervals=0, disabled=True)

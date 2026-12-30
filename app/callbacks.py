@@ -8,6 +8,61 @@ from mysql_utils import *
 from mongodb_utils import *
 from neo4j_utils import *
 from callbacks_utils import *
+from threading import Lock
+from time import monotonic
+
+
+def cached_choices(fetch):
+    """Share a successful lookup for five minutes per worker, never user state."""
+    lock = Lock()
+    values = ()
+    expires = 0.0
+
+    def load():
+        nonlocal values, expires
+        with lock:
+            if monotonic() >= expires:
+                fresh = fetch()
+                if fresh:
+                    values = tuple(sorted(fresh, key=str.casefold))
+                    expires = monotonic() + 300
+            return values
+
+    return load
+
+
+keyword_names = cached_choices(get_all_keywords)
+institute_names = cached_choices(get_all_institutes)
+mysql_universities = cached_choices(get_all_universities)
+mongo_affiliations = cached_choices(get_all_affiliations)
+
+
+@callback(
+    Output("widget-two-keyword-add-dropdown", "options"),
+    Input("widget-two-keyword-add-dropdown", "search_value"),
+    State("widget-two-keyword-add-dropdown", "value"),
+    prevent_initial_call=True,
+)
+def search_keywords(search_value, selected):
+    """Rank exact and prefix matches first. Keep the selection when Dash clears search."""
+    query = (search_value or "").strip().casefold()
+    options = [selected] if selected else []
+    if query:
+        matches = (name for name in keyword_names() if query in name.casefold() and name != selected)
+        ranked = sorted(matches, key=lambda name: not name.casefold().startswith(query))
+        options.extend(ranked[:30 - len(options)])
+    return options
+
+
+@callback(
+    Output("widget-five-dropdown", "options"),
+    Output("widget-six-dropdown", "options"),
+    Input("widget-five-dropdown", "id"),
+)
+def load_university_choices(_):
+    """Populate both widgets from one graph lookup after the layout is available."""
+    names = institute_names()
+    return names, names
 
 
 # 1. Widget One: MongoDB Bar Chart (with MySQL option)
@@ -230,9 +285,9 @@ def restore_faculty_callback(n_clicks: int, n_intervals: int,
 def update_affiliation_options(selected_db: str) -> Tuple[List[dict], None]:
     """Update affiliation options based on selected database."""
     if selected_db == "MongoDB":
-        options = [{"label": aff, "value": aff} for aff in get_all_affiliations()]
+        options = [{"label": aff, "value": aff} for aff in mongo_affiliations()]
     elif selected_db == "MySQL":
-        options = [{"label": uni, "value": uni} for uni in get_all_universities()]
+        options = [{"label": uni, "value": uni} for uni in mysql_universities()]
     else:
         options = []
     return options, None  # Reset currently selected value to None to avoid inconsistent data

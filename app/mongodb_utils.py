@@ -6,11 +6,9 @@ import os
 import certifi
 import time
 
-# Global MongoDB client (initialized once)
+# Open MongoDB connections only when a MongoDB view is requested.
 MONGO_URI = os.getenv("MONGODB_URI")
 DATABASE_NAME = "academicworld"
-client = MongoClient(MONGO_URI)
-db = client[DATABASE_NAME]
 
 
 def get_mongo_connection():

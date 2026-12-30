@@ -121,7 +121,7 @@ Copy [`.env.example`](.env.example) to `.env` in the project root if you do not 
 | MongoDB Atlas | `MONGODB_URI` with access to `academicworld` | Trends and rankings |
 | Neo4j Aura | `NEO4J_URI` (`neo4j+s://…`), `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` (default `neo4j`) | University interests and collaborations |
 
-MySQL and Neo4j are queried while building the layout. Configure both before launching. Use a development copy for delete and restore tests. These controls change shared data, and restore affects all soft-deleted records of that type.
+The initial layout does not query databases. Widgets 5 and 6 share a single Neo4j university lookup after the page loads. Keyword and university lists are cached for five minutes per worker. Counts and selected results are queried on demand. Use a development copy for delete and restore tests. These controls change shared data, and restore affects all soft-deleted records of that type.
 
 ### 4.4 Run locally
 
@@ -224,7 +224,7 @@ Users can select a database source and adjust the slider to specify a year; the 
 Database **MongoDB** and **MySQL** are used to store and retrieve this data.
 
 ### 5.2 Widget 2: User-selected Favorite Keywords
-After viewing the top 10 trending keywords, users can configure their favorite keywords from the list for further research. 
+Type part of a keyword to see up to 30 options, with prefix matches first. Select a keyword and click **ADD**. The full list stays on the server.
 
 By default, the selection includes five pre-selected AI-related themes, and users can add or remove favorite keywords as needed. In addition, a pie chart will reflect the current selection in real-time.
 

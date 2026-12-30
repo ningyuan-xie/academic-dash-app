@@ -61,7 +61,7 @@ def create_layout() -> html.Div:
                                         graph_type="bar",
                                         control_type="slider+dropdown",
                                         control_id="widget-one-slider",
-                                        control_options={"min": 2012, "max": 2020},
+                                        control_options={"min": 2012, "max": 2020, "value": 2016},
                                         second_control_id="widget-one-dropdown-db",
                                         second_control_options={"options": ["MongoDB", "MySQL"], "placeholder": "Select a Database"},
                                         interval_id="interval-one")
@@ -119,7 +119,6 @@ def create_layout() -> html.Div:
                                                      button_id="widget-three-delete-button",
                                                      status_id="widget-three-delete-status",
                                                      interval_id="widget-three-clear-message-interval",
-                                                     max_value = get_faculty_count(),
                                                      input_type="number",
                                                      placeholder="Enter ID"),
 
@@ -161,7 +160,7 @@ def create_layout() -> html.Div:
                                          table_id="widget-five",
                                          control_type="dropdown",
                                          control_id="widget-five-dropdown",
-                                         control_options={"options": get_all_institutes(), "placeholder": "Select a University"},
+                                         control_options={"options": [], "placeholder": "Select a University"},
                                          layout="two-col",
                                          interval_id="interval-five",
 
@@ -198,7 +197,7 @@ def create_layout() -> html.Div:
                                         graph_type="sunburst",
                                         control_type="dropdown",
                                         control_id="widget-six-dropdown",
-                                        control_options={"options": get_all_institutes(), "placeholder": "Select a University"},
+                                        control_options={"options": [], "placeholder": "Select a University"},
                                         interval_id="interval-six",
                                         details_id="widget-six-details")
                         )
