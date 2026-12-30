@@ -203,7 +203,20 @@ For an independent MySQL instance, configure its five `DB_*` settings in `.env` 
 
 The [live dashboard](https://cs411-ningyuanxie.pythonanywhere.com/) runs under WSGI with Python 3.10. In the server-side `.env`, use the database host listed on the Databases tab, port 3306, the account username and the separate MySQL password. The US host format is `USERNAME.mysql.pythonanywhere-services.com`. Use the full database name, including the literal dollar sign, for example `DB_NAME='USERNAME$academicworldmini'`. No SSH tunnel is needed on the server.
 
-Install the requirements with the web app's Python interpreter. The WSGI entry point imports `create_app` from `app/app.py` with the `app/` directory on the import path and exposes `application = create_app().server`. Reload the web app from the Web tab after code or configuration changes. No scheduled ping is required for the paid web app or MySQL. A Git push alone does not reload the site.
+#### Automatic deployment
+
+[GitHub Actions](https://github.com/ningyuan-xie/academic-dash-app/actions/workflows/deploy.yml) runs the Python 3.10 tests on pushes to `main`. To retry the latest commit, select **Run workflow** on `main`. The repository's weekly activity commit uses GitHub's own token and does not trigger another workflow.
+
+1. The test job installs `requirements.txt`, checks dependencies and runs `python -m unittest discover -s tests -v` without production secrets.
+2. The deployment job uses the `pythonanywhere` environment, restricted to `main`. A dedicated SSH key can only invoke the server's deployment command. The server fetches public `main`, rejects a mismatched commit and checks the installed packages and Dash layout before switching releases.
+3. PythonAnywhere resolves `~/.gx-deploy/current` to one release per worker. Switching that link and touching the WSGI file triggers a [reload](https://help.pythonanywhere.com/pages/ReloadWebApp). Requests may be delayed during the restart.
+4. The runner checks the public revision header, layout and six widgets, including both chart backends and the collaboration detail lookup. Failed checks or missing confirmation within six minutes restore the previous release and reload it. These checks leave shared faculty and keyword records intact.
+
+**Maintenance.** Keep the production `.env` in `~/mysite/academic-dash-app` on PythonAnywhere. Each release links to it. Install any changed dependencies in the PythonAnywhere Python 3.10 environment before deploying. The workflow fails before activation when required packages are missing. No scheduled ping is needed for the paid web app or MySQL.
+
+The server copies of [server.py](deploy/server.py) and [wsgi.py](deploy/wsgi.py) are separately installed under `~/.gx-deploy/deploy/` and the site's WSGI path respectively. Changes to these two bootstrap files require manual review and installation. The environment secret `PYTHONANYWHERE_DEPLOY_KEY` pairs with the restricted public key in `~/.ssh/authorized_keys`. The server host key is pinned in `deploy/known_hosts`. Keep private keys out of Git.
+
+Run `python deploy/verify.py` to check the live dashboard independently. To roll back a confirmed release, revert the offending commit on `main` and push the revert.
 
 ### 4.6 Neo4j TLS and scheduled jobs
 
